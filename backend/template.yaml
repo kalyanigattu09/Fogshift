@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FogShift - Automated Shift Recovery System
+
+Resources:
+  FogShiftTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: FogShiftTable
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  FogShiftEscalationTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: FogShiftEscalations
+
+  FogShiftFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handler.handler
+      Runtime: nodejs20.x
+      Timeout: 15
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref FogShiftTable
+          SNS_TOPIC_ARN: !Ref FogShiftEscalationTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FogShiftTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FogShiftEscalationTopic.TopicName
+      Events:
+        ApiProxy:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - src/handler.ts
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
+  TableName:
+    Value: !Ref FogShiftTable
+  SnsTopicArn:
+    Value: !Ref FogShiftEscalationTopic

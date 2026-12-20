@@ -1,0 +1,10 @@
+node_modules/
+.aws-sam/
+.aws/
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+backend-dist-backup/
+dist/
